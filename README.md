@@ -19,7 +19,7 @@ pnpm run build
 
 ## 服务器部署
 
-推荐将 `dist/` 上传到：
+推荐将 `dist/` 上传到独立静态目录：
 
 ```text
 /var/www/advanced-algorithms-review
@@ -43,9 +43,15 @@ chmod +x server-bootstrap.sh
 
 配置完成后，每次推送 `main` 分支都会自动构建并发布到 `/var/www/advanced-algorithms-review`。
 
-域名建议配置：
+域名建议配置为独立子域名，不占用博客主域名：
 
-- `cyruszhang.online` A 记录指向 `118.31.221.81`
-- `www.cyruszhang.online` A 记录指向 `118.31.221.81`
+- `algo.cyruszhang.online` A 记录指向 `118.31.221.81`
 
-后续如果要启用 HTTPS，可以在服务器上安装 Certbot 并签发 Let's Encrypt 证书。
+服务器已有博客和小程序服务时，不要改 `cyruszhang.online`、`www.cyruszhang.online`、`blog.cyruszhang.online`、`api.cyruszhang.online` 或 Docker 容器。复习站只使用 `algo.cyruszhang.online` 和 `/var/www/advanced-algorithms-review`。
+
+HTTPS 证书应签发到：
+
+```text
+/etc/nginx/ssl/algo.cyruszhang.online/fullchain.pem
+/etc/nginx/ssl/algo.cyruszhang.online/privkey.pem
+```
