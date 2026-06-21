@@ -1,0 +1,64 @@
+name: Build and deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Pack static files
+        run: tar -czf site.tar.gz -C dist .
+
+      - name: Configure SSH
+        env:
+          ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$ECS_SSH_KEY" > ~/.ssh/ecs_key
+          chmod 600 ~/.ssh/ecs_key
+          ssh-keyscan -H "$ECS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload and activate
+        env:
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+          ECS_USER: ${{ secrets.ECS_USER }}
+          ECS_PORT: ${{ secrets.ECS_PORT }}
+        run: |
+          PORT="${ECS_PORT:-22}"
+          APP_ROOT="/var/www/advanced-algorithms-review"
+          scp -P "$PORT" -i ~/.ssh/ecs_key site.tar.gz "$ECS_USER@$ECS_HOST:/tmp/advanced-algorithms-review.tar.gz"
+          ssh -p "$PORT" -i ~/.ssh/ecs_key "$ECS_USER@$ECS_HOST" "
+            set -e
+            sudo mkdir -p '$APP_ROOT'
+            sudo rm -rf '$APP_ROOT'/*
+            sudo tar -xzf /tmp/advanced-algorithms-review.tar.gz -C '$APP_ROOT'
+            rm -f /tmp/advanced-algorithms-review.tar.gz
+            sudo nginx -t
+            sudo systemctl reload nginx
+          "
